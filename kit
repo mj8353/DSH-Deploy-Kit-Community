@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec "${KIT_PYTHON:-python3}" -IBu "$base/kit.py" "$@"

@@ -1,0 +1,10 @@
+{
+  "mode": "lab",
+  "modules": [
+    "openai",
+    "gemini",
+    "go"
+  ],
+  "web_port": 23080,
+  "gateway_port": 24000
+}

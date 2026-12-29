@@ -1,0 +1,18 @@
+{
+  "dsh": [
+    "localhost/dsh-privacy:dsh-v0.3.0-rc.4-privacy.2-2-g6f66f4d63f",
+    "6f66f4d63f4096dfde859912fdac3d9b39f4c60b"
+  ],
+  "db": [
+    "docker.io/library/postgres:18.7",
+    "sha256:3f8da32bcff266c1338a4b719adafc9d7935e589a8ceb689c68ff3fa550ddc7e"
+  ],
+  "gateway": [
+    "ghcr.io/berriai/litellm:v1.112.2",
+    "sha256:992bc15753044be216006f2c6b380dddb199dad91b43cccf9d5d6b53490a85e6"
+  ],
+  "proxy": [
+    "docker.io/ubuntu/squid:7.2-26.04_stable",
+    "sha256:a89e942619cceec480f0789614a18488778aa7d94ba5986004a1481fd50a38de"
+  ]
+}
