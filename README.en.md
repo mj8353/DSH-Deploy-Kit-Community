@@ -1,8 +1,12 @@
-# DSH Deploy Kit Community v0.2.0-beta.1
+# DSH Deploy Kit Community v0.2.0-beta.2
 
 [中文](README.md) · [Agent guide in Chinese](AGENTS.md) · [Security](SECURITY.md) · [Attribution](NOTICE.md)
 
 This single-user preview runs DeepSeek Harness Privacy Fork in a rootless Podman Cell. DSH receives a scoped LiteLLM Virtual Key. PostgreSQL stores gateway records. Squid handles HTTP egress. The default **lab** connects only to a local fixture on four internal networks. The first dependency build needs the internet and executes upstream code. Use synthetic data on an isolated machine while image findings are under review.
+
+## Compatibility
+
+Use a fresh ARM64 instance. The database now starts directly as UID 70 on PostgreSQL 18.7 Alpine. Never attach older volumes or move a beta.1 snapshot into this release. LiteLLM is pinned to 1.115.1. The Debian 13 slim Cell retains Node, pnpm, Python, venv, Git and curl. Compilers, OpenSSH, uv, mise and the bundled Tencent Meeting CLI are omitted. See SECURITY.md for the optional offline Trivy release check. Host kernel updates remain the administrator’s responsibility.
 
 ## First run on Debian 13 ARM64
 

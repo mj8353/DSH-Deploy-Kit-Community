@@ -5,10 +5,11 @@ import sys
 
 root=Path(__file__).resolve().parents[1]
 allowed=set("""
-.gitignore AGENTS.md CHANGELOG.md LICENSE NOTICE.md README.md README.en.md SECURITY.md
+.gitattributes .gitignore AGENTS.md CHANGELOG.md LICENSE NOTICE.md README.md README.en.md SECURITY.md
+build_rules.py build/DB.Containerfile build/DSH.Containerfile build/deps.patch
 config.example.json docs/operations.md go-session.mjs go_models.json go_routes.py images.json
 kit kit.py operations.py prepare.py routes.py shared/scheduler.mjs shared/test.mjs snapshot.py
-templates/LICENSE.upstream templates/squid.conf tests/check-clean.py tests/fixture.mjs
+templates/LICENSE.upstream templates/squid.conf tests/audit.py tests/check-clean.py tests/fixture.mjs
 tests/minimal.json tests/probe.mjs tests/rehearse.py tests/responses.mjs tests/stream.mjs
 tests/test_go.mjs tests/unit.py usage_report.py
 """.split())

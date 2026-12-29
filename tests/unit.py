@@ -7,6 +7,9 @@ from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import kit
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import audit
+import build_rules
 from routes import catalogue, KEYS, REF
 
 
@@ -117,6 +120,51 @@ class Boundaries(unittest.TestCase):
         self.assertNotIn('<script>',result)
         self.assertNotIn('https://',result)
         self.assertIn("BEGIN READ ONLY",report.SQL)
+
+
+class ReleaseChecks(unittest.TestCase):
+    def test_gate_blocks_regressions_even_when_downgraded(self):
+        self.assertEqual(len(audit.BASELINE),16)
+        for cve in audit.BASELINE:
+            self.assertEqual(audit.gate([("MEDIUM",cve)]),[cve])
+        self.assertEqual(audit.gate([("CRITICAL","NEW")]),["NEW"])
+        self.assertEqual(audit.gate([("HIGH","UNRELATED")]),[])
+
+    def test_fail_closed_inventory(self):
+        with self.assertRaises(RuntimeError):
+            audit.check_packages("gateway",dict(Results=[]))
+        packages=[dict(Name=k,Version=v) for k,v in
+                  [("litellm","1.115.1"),("meteorjson","3.13.0"),("orjson","3.13.0")]]
+        with self.assertRaises(RuntimeError):
+            audit.check_packages("gateway",dict(Results=[dict(Packages=packages)]))
+        with self.assertRaises(RuntimeError):
+            audit.inventory("ID=ubuntu\n# dpkg-query\nii,squid,7.7,,",None)
+
+    def test_unversioned_components(self):
+        rows=[{"Name":"./shim/ast"},{"Name":"meteorjson","Version":"3.13.0"},
+              {"Name":"litellm","Version":"1.115.1"}]
+        data={"Results":[{"Packages":rows}]}
+        self.assertIn("meteorjson",audit.check_packages("gateway",data))
+        del rows[1]["Version"]
+        with self.assertRaises(RuntimeError):
+            audit.check_packages("gateway",data)
+
+    def test_pins_and_build_recipe(self):
+        for name,(_,pin) in kit.IMAGES.items():
+            if name in build_rules.RECIPES:
+                _,sources,digest=build_rules.recipe(name,pin)
+                self.assertEqual(len(digest),64)
+                self.assertTrue(all("@sha256:" in ref for ref in sources))
+            if name!="dsh":
+                self.assertRegex(pin,r"^sha256:[a-f0-9]{64}$")
+        with self.assertRaises(RuntimeError):
+            build_rules.recipe("db","sha256:"+"a"*64)
+
+    def test_prebeta_images_rejected(self):
+        images=[dict(Architecture="arm64",Os="linux",Labels={"org.opencontainers.image.revision":
+                kit.IMAGES["dsh"][1]})]
+        with patch.object(kit,"pm",return_value=json.dumps(images)),self.assertRaises(RuntimeError):
+            kit.inspect_images([])
 
 
 if __name__=='__main__':

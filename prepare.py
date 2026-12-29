@@ -6,6 +6,7 @@ import subprocess as sp
 import tempfile
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+import build_rules as rules
 from kit import BASE, IMAGES, check_subids, inspect_images, pm, require, validate
 
 
@@ -30,6 +31,29 @@ def check_dsh_files(image):
                optional=True)=="readable","DSH 镜像中的公开源码不可读或无法运行。请检查镜像构建与文件权限。")
 
 
+def build_local(name,tag,pin):
+    file,sources,identity=rules.recipe(name,pin)
+    for source in sources:
+        if pm("image","exists",source,optional=True) is None:
+            run("podman","pull",source)
+        require(pm("image","inspect","--format","{{.Digest}}",source)==source.split("@")[1],
+                "基础镜像摘要不符")
+    with tempfile.TemporaryDirectory() as tmp:
+        args=["podman","build","--pull=never","--label",rules.LABEL+"="+identity]
+        if name=="dsh":
+            run("git","clone","--no-checkout","https://github.com/masszhou/deepseek-harness-privacy.git",tmp)
+            checkout_public_source(tmp,pin)
+            run("git","apply","--whitespace=nowarn",rules.BUILD/"deps.patch",cwd=tmp,umask=0o022)
+            rules.verify_locks(tmp)
+            args+=["--layers","--label","org.opencontainers.image.revision="+pin,
+                   "--build-arg","DSH_CLIENT_COMMIT_HASH="+pin,
+                   "--build-arg","DSH_PRIVACY_GIT_DESCRIBE="+rules.DESCRIBE]
+        else:
+            args+=["--network=none","--squash-all"]
+        require(pm("image","exists",tag,optional=True) is None,"同名镜像已出现，请检查")
+        run(*args,"-t",tag,"-f",file,".",cwd=tmp)
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, default=BASE/"config.example.json")
@@ -45,13 +69,8 @@ def main():
         if not args.fetch:
             missing.append(tag)
             continue
-        if name=="dsh":
-            with tempfile.TemporaryDirectory() as tmp:
-                run("git","clone","--no-checkout","https://github.com/masszhou/deepseek-harness-privacy.git",tmp)
-                checkout_public_source(tmp,pin)
-                run("podman","build","--label","org.opencontainers.image.revision="+pin,
-                    "--build-arg","DSH_CLIENT_COMMIT_HASH="+pin,"--build-arg",
-                    "DSH_PRIVACY_GIT_DESCRIBE="+tag.split(":")[1],"-t",tag,".",cwd=tmp)
+        if name in rules.RECIPES:
+            build_local(name,tag,pin)
         else:
             pinned=tag.rsplit(":",1)[0]+"@"+pin
             run("podman","pull",pinned)

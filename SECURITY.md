@@ -1,4 +1,4 @@
-# 安全边界 · Community v0.2.0-beta.1
+# 安全边界 · Community v0.2.0-beta.2
 
 本版供单用户隔离实验。请在自有测试环境使用合成数据，先审阅依赖扫描结果。发现问题时暂停上线，私下向维护者提供版本、平台、失败步骤和脱敏错误。请勿在公开渠道发送利用细节、实例文件、令牌、日志、聊天或备份。当前没有公开漏洞收件地址。
 
@@ -12,8 +12,26 @@
 
 ## 供应链与验证
 
-首次构建运行上游程序。三个服务按镜像摘要检查。DSH 按源提交检出并核对镜像标签，信任本地镜像存储。标签无法证明镜像来源。上游构建所用基础镜像和软件包仍可能变化。在专用空白机器复核下载、镜像扫描和安装。只在可信终端执行校验过的包。
+首次构建运行上游程序。LiteLLM、Squid 以及构建所用的 Node 和 PostgreSQL 基础镜像固定 ARM64 摘要。DSH 按源提交检出，应用受控补丁，并在构建前验证三个文件的 SHA-256。DSH 和数据库校验本地构建配方标签，信任本地镜像存储。标签无法证明镜像来源。上游 APT 仓库、包管理工具和其他构建输入仍可能变化。在专用空白机器复核下载、镜像扫描和安装。只在可信终端执行校验过的包。
 
 使用 python3 -IB tests/check-clean.py 检查发布文件范围与敏感信息模式，再依 README 运行单元测试和 lab 实测。静态检测存在漏报。容器检查以当前配置为准，不能替代长期监控、独立安全评估或对上游依赖的复核。
 
 [Podman 网络说明](https://docs.podman.io/en/latest/markdown/podman-network-create.1.html) · [项目来源](NOTICE.md)
+
+## beta.2 发行检查
+
+请在专用 ARM64 Linux 环境使用同一发行包构建并扫描。预先验证 [Trivy](https://github.com/aquasecurity/trivy/releases/tag/v0.77.0) 的发行摘要。以下示例使用 0.77.0，假设 trivy 已装入 PATH。执行前预留至少一个完整运行镜像大小的额外磁盘空间。首条命令需要网络。先完成镜像准备，等扫描结束后再启动部署验收。
+
+```sh
+trivy image --disable-telemetry --download-db-only
+trivy --version
+python3 -IBu tests/audit.py --output "$DSHKIT_HOME/audit-beta2"
+```
+
+审计目录必须为源码外的新路径。扫描器只在准备漏洞库时需要联网。审计工具以镜像 ID 导出并核对扫描对象，禁用更新、外部依赖查询和遥测。源码做文件清单、敏感模式和密钥扫描。运行镜像按软件包进行漏洞匹配，不使用豁免清单。原始 JSON 留在私有报告目录，含本机路径或疑似密钥时严禁外发。summary.json 的记录依次为等级、公告、包名、版本、修复版本和类型。
+
+代理镜像没有常规 dpkg 数据库，附加检查从锁定镜像的 /usr/share/rocks/dpkg.query 提取 75 个已安装包，按 Ubuntu 26.04 ARM64 生成仅含二进制包名、版本和架构的清单再扫。缺少完整源包信息，可能有误报和漏报。工具拒绝包数不符、部分清单缺失、beta.1 的 16 个公告再次出现或出现其他 CRITICAL 项。HIGH 等其余记录必须单独评估。此脚本不代替完整软件成分分析、人工评估或内核更新。
+
+[Debian 内核公告一](https://security-tracker.debian.org/tracker/CVE-2026-143060) 和 [公告二](https://security-tracker.debian.org/tracker/CVE-2026-157469) 的旧镜像命中来自 linux-libc-dev 头文件。运行层移除头文件无法更新宿主内核。请单独核对实际运行 Podman 的 Linux 内核与发行商公告，Mac 需核对虚拟机内核。安装脚本不会修改内核、系统映射或其他实例。构建阶段使用的工具链和基础镜像属于独立信任范围，运行层扫描不覆盖这些临时层。
+
+[LiteLLM 1.115.1 依赖](https://github.com/BerriAI/litellm/blob/v1.115.1/pyproject.toml) · [MeteorJSON 变更记录](https://github.com/trailofbits/meteorjson/blob/main/CHANGELOG.md) · [Vite 公告](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) · [cross-spawn 公告](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)

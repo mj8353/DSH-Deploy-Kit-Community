@@ -1,0 +1,2 @@
+# Unified diff uses a single space to represent a blank context line.
+build/deps.patch -text whitespace=-blank-at-eol

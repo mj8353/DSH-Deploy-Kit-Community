@@ -15,6 +15,7 @@ import warnings
 BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
 from routes import catalogue, KEYS, REF
+import build_rules
 
 LABEL = "io.dshkit.community.owner"
 IMAGES = json.loads((BASE/"images.json").read_text())
@@ -88,8 +89,14 @@ def inspect_images(modules):
     ids={}
     for k,i in zip(names,images):
         pin=IMAGES[k][1]
-        if k=="dsh":
-            require(i["Labels"].get("org.opencontainers.image.revision")==pin,"DSH commit 不符")
+        require(i["Architecture"]=="arm64" and i["Os"]=="linux","仅支持 Linux ARM64 镜像")
+        if k in build_rules.RECIPES:
+            labels=i.get("Labels") or {}
+            require(labels.get(build_rules.LABEL)==build_rules.recipe(k,pin)[2],"镜像构建标记不符 "+k)
+            if k=="dsh":
+                require(labels.get("org.opencontainers.image.revision")==pin,"DSH commit 不符")
+            else:
+                require(i["Config"]["User"]=="70:70","数据库必须直接以 postgres 身份启动")
         elif pin:
             require(i["Digest"]==pin, "镜像摘要不符 "+k)
         ids[k]=i["Id"]
@@ -226,7 +233,7 @@ class Stack:
         for v in self.vol:
             if v not in self.owned["volume"]:
                 pm("volume","create","--label",self.label,self.name(v))
-        self.start("db","db","--env-file",self.r/"secrets/db.env","-v",self.name("pgdata")+":/var/lib/postgresql")
+        self.start("db","db","--user=70:70",*HARD,"--env-file",self.r/"secrets/db.env","-v",self.name("pgdata")+":/var/lib/postgresql:U")
         self.start("proxy","proxy",*service_mapping("proxy"),"--security-opt=no-new-privileges","-v",f"{self.code}/templates/squid.conf:/etc/squid/squid.conf:ro")
         if "fixture" in self.links:
             self.start("fixture","dsh",*PRIVATE,"--entrypoint=node","-v",f"{self.code}/tests:/fixture:ro",cmd=["/fixture/fixture.mjs"])

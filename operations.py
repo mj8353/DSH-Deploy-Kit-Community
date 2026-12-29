@@ -55,8 +55,12 @@ while read -r mid parent dev root target opts rest; do
     fi
 done < /proc/self/mountinfo
 exit 1''',"check-config",dest)
-        if k in ("fixture","dsh"):
+        if k in ("fixture","dsh","db"):
             require(not h["Privileged"] and "no-new-privileges" in h["SecurityOpt"],k+" 提权风险")
+        if k=="db":
+            require(item["Config"]["User"]=="70:70" and
+                    mounts["/var/lib/postgresql"]["Name"]==s.name("pgdata"),"数据库用户或数据卷不符")
+            s.exec(k,"sh","-ec",'test "$(id -u)" = 70 && test ! -e /usr/local/bin/gosu && grep -Eq "^CapEff:[[:space:]]+0+$" /proc/self/status')
         if k=="fixture":
             require(h["ReadonlyRootfs"] and not mounts["/fixture"]["RW"],"模拟服务必须只读")
         if k=="dsh":
